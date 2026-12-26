@@ -14,7 +14,6 @@ spec = importlib.util.spec_from_file_location("low_power", SCRIPT)
 lp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lp)
 
-DATE = "Sat Dec 26 14:00:00 2026"
 ORIGINAL = {
     "Battery Power": {"lowpowermode": 1, "displaysleep": 120},
     "AC Power": {"lowpowermode": 0, "displaysleep": 0},
@@ -29,25 +28,17 @@ class FakeMac:
         self.password = True
         self.cwd = "/Users/me/project"
         self.simulators = {"UDID-1": "iPhone 17"}
-        self.slow = set()
         self.reopened = []
-        me = os.getpid()
         self.procs = {
-            10: (1, DATE, "/Applications/Claude.app/Contents/MacOS/Claude"),
-            20: (10, DATE, "/opt/My Apps/claude.app/Contents/MacOS/claude"),
-            21: (20, DATE, "/bin/zsh"),
-            22: (21, DATE, "/usr/local/bin/node"),
-            30: (10, DATE, "/usr/local/bin/claude"),
-            31: (30, DATE, "/usr/local/bin/node"),
-            me: (30, DATE, "/usr/bin/python3"),
-            40: (1, DATE, "/Applications/Google Drive.app/Contents/MacOS/Google Drive"),
-            50: (1, DATE, "/usr/bin/node"),
+            10: "/Applications/Claude.app/Contents/MacOS/Claude",
+            20: "/opt/My Apps/claude.app/Contents/MacOS/claude",
+            40: "/Applications/Google Drive.app/Contents/MacOS/Google Drive",
         }
 
     def run(self, cmd, timeout=60):
         name = os.path.basename(cmd[0])
         if name == "ps" and "-axo" in cmd:
-            return 0, "\n".join(f"{p} {a} {b} {c}" for p, (a, b, c) in self.procs.items())
+            return 0, "\n".join(f"{pid} {path}" for pid, path in self.procs.items())
         if name == "ps":
             return 0, "/usr/bin/caffeinate\n" if cmd[-1] == "777" else ""
         if name == "pmset":
@@ -55,9 +46,6 @@ class FakeMac:
                 f"{source}:\n Sleep On Power Button 1\n"
                 + "".join(f" {k}   {v}\n" for k, v in values.items())
                 for source, values in self.settings.items())
-        if name == "taskpolicy":
-            (self.slow.add if cmd[1] == "-b" else self.slow.discard)(int(cmd[3]))
-            return 0, ""
         if name == "sudo":
             return 1, ""
         if name == "osascript" and "pmset" in cmd[2]:
@@ -121,15 +109,18 @@ class LowPowerTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Simulators left off: iPhone 17", out)
         self.assertEqual(self.mac.settings, ORIGINAL)
-        self.assertEqual(self.mac.slow, set())
         self.assertEqual(self.mac.reopened, ["Google Drive"])
         self.kill.assert_called_once_with(777, lp.signal.SIGTERM)
         self.assertFalse(self.state.exists())
 
-    def test_slows_only_other_agents_and_their_children(self):
-        self.call("on")
-        # Not the desktop app, the calling session or unrelated processes.
-        self.assertEqual(self.mac.slow, {20, 21, 22})
+    def test_never_changes_the_speed_of_agents(self):
+        with mock.patch.object(lp, "run", side_effect=self.mac.run) as spy:
+            self.call("on")
+            self.call("off")
+        self.assertNotIn("taskpolicy", {call.args[0][0] for call in spy.call_args_list})
+
+    def test_status_counts_agent_sessions_without_the_desktop_app(self):
+        self.assertIn("Agent sessions running: 1\n", self.call("status")[1])
 
     def test_running_on_twice_keeps_original_settings(self):
         self.call("on")
@@ -137,20 +128,6 @@ class LowPowerTest(unittest.TestCase):
         self.call("off")
         self.assertEqual(self.mac.settings, ORIGINAL)
         self.assertEqual(self.mac.reopened, ["Google Drive"])
-
-    def test_off_restores_later_children_and_orphans(self):
-        self.call("on")
-        self.mac.procs[23] = (21, DATE, "/bin/sleep")
-        self.mac.procs[22] = (1, DATE, "/usr/local/bin/node")
-        self.mac.slow.add(23)
-        self.call("off")
-        self.assertEqual(self.mac.slow, set())
-
-    def test_off_ignores_a_reused_pid(self):
-        self.call("on")
-        self.mac.procs[22] = (1, "Sun Dec 27 09:00:00 2026", "/bin/other")
-        self.call("off")
-        self.assertIn(22, self.mac.slow)
 
     def test_cancelled_password_is_reported_and_off_can_be_retried(self):
         self.mac.password = False
@@ -167,8 +144,7 @@ class LowPowerTest(unittest.TestCase):
         self.assertEqual(self.mac.settings, ORIGINAL)
 
     def test_keep_flags(self):
-        self.call("on", "--keep-speed", "--keep-apps", "--keep-simulators")
-        self.assertEqual(self.mac.slow, set())
+        self.call("on", "--keep-apps", "--keep-simulators")
         self.assertIn(40, self.mac.procs)
         self.assertTrue(self.mac.simulators)
 

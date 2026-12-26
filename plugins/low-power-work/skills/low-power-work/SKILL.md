@@ -5,7 +5,7 @@ description: Use when the user wants a Mac to draw less power while Claude Code 
 
 # Low-power work
 
-Agents keep working, the Mac draws less power, and `off` puts everything back. The bundled script does the work. Answer in the user's language.
+Agents keep working at full speed, the Mac draws less power, and `off` puts everything back. The bundled script does the work. Answer in the user's language.
 
 | The user wants | Run from this skill's directory |
 |---|---|
@@ -15,14 +15,13 @@ Agents keep working, the Mac draws less power, and `off` puts everything back. T
 
 With no argument, run `status` and ask which way to switch. `Low-power work: ON/OFF` in its output is this tool's mode. The `Low Power Mode` lines are the macOS setting, which can be on by itself.
 
-`on` turns on Low Power Mode, turns the display off after 2 idle minutes, moves the other agent sessions to efficiency cores, closes Google Drive, Dropbox and OneDrive, shuts down all iOS simulators and prevents idle sleep. `off` undoes all of it except the simulators.
+`on` turns on Low Power Mode, turns the display off after 2 idle minutes, closes Google Drive, Dropbox and OneDrive, shuts down all iOS simulators and prevents idle sleep. `off` undoes all of it except the simulators.
 
 ## On
 
 1. Run `status`. If you can list other sessions, note which are working now, leaving out this one.
 2. Pick flags:
    - `--keep-simulators` leaves every simulator on. Use it when simulators are running and a session is using one, or when you cannot tell.
-   - `--keep-speed` leaves agents at full speed. Use it when a session is measuring performance.
    - `--keep-apps` leaves sync apps open. Use it when the user needs file sync.
 3. Tell the user what will change and that macOS may show a password dialog. Then run `on` with a 180-second timeout. The user types the password into that dialog, never into the chat.
 4. Send each working session this message. Skip this step if you have no tool for messaging sessions, and tell the user if a message fails.
@@ -36,7 +35,7 @@ With no argument, run `status` and ask which way to switch. `Low-power work: ON/
    - The agents also need the internet, so the router needs power too.
    - If the Mac is plugged in, it also charges its battery from the power station. Unplugging it stops that draw until the battery runs low.
 
-Sessions started later run at full speed until `on` is run again. Running it twice is safe: the original settings stay saved.
+Running `on` twice is safe: the original settings stay saved. Low Power Mode lowers the speed of the whole Mac, so performance measurements taken now are not comparable with normal ones.
 
 ## Off
 

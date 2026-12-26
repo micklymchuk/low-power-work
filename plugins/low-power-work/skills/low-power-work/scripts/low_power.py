@@ -52,78 +52,17 @@ def save_state(state):
 # --- processes -------------------------------------------------------------
 
 def processes():
-    """Map pid -> (parent pid, start time, executable path)."""
+    """Map pid -> executable path."""
     table = {}
-    for line in run(["ps", "-axo", "pid=,ppid=,lstart=,comm="])[1].splitlines():
-        parts = line.split(None, 7)
-        if len(parts) == 8:
-            table[int(parts[0])] = (int(parts[1]), " ".join(parts[2:7]), parts[7])
+    for line in run(["ps", "-axo", "pid=,comm="])[1].splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            table[int(parts[0])] = parts[1]
     return table
 
 
-def ancestors(table, pid):
-    found = set()
-    while pid in table and pid not in found:
-        found.add(pid)
-        pid = table[pid][0]
-    return found
-
-
-def agent_pids(table, skip=()):
-    return [
-        pid for pid, (_, _, path) in table.items()
-        if os.path.basename(path) in AGENTS and pid not in skip
-    ]
-
-
-def with_descendants(table, roots):
-    children = {}
-    for pid, (parent, _, _) in table.items():
-        children.setdefault(parent, []).append(pid)
-    found, queue = set(), list(roots)
-    while queue:
-        pid = queue.pop()
-        if pid not in found:
-            found.add(pid)
-            queue.extend(children.get(pid, []))
-    return found
-
-
-def slow_agents(state):
-    """Move agents to background priority, which Apple silicon runs on E cores.
-
-    Processes started later by a slowed agent inherit the priority. The session
-    running this script stays at full speed so that it can still answer.
-    """
-    table = processes()
-    own = ancestors(table, os.getpid())
-    own_agents = [pid for pid in own if pid in agent_pids(table)]
-    protected = own | with_descendants(table, own_agents)
-    roots = agent_pids(table, protected)
-    # Parents first: a child forked meanwhile then inherits the priority.
-    ordered = roots + sorted(with_descendants(table, roots) - set(roots) - protected)
-    # Recorded before the change, so that an interrupted run can be undone.
-    state["slowed"].update({str(pid): table[pid][1] for pid in ordered})
-    save_state(state)
-    slowed = sum(
-        run(["taskpolicy", "-b", "-p", str(pid)])[0] == 0 for pid in ordered
-    )
-    return f"agent sessions slowed: {len(roots)}, processes: {slowed}"
-
-
-def restore_agents(state):
-    table = processes()
-    # Walk the tree again for children started since, and add recorded processes
-    # that lost their parent. The start time guards against a reused pid.
-    recorded = {
-        int(pid) for pid, started in state["slowed"].items()
-        if int(pid) in table and table[int(pid)][1] == started
-    }
-    targets = with_descendants(table, recorded)
-    restored = sum(
-        run(["taskpolicy", "-B", "-p", str(pid)])[0] == 0 for pid in sorted(targets)
-    )
-    return f"{restored} processes back to normal speed"
+def agent_pids(table):
+    return [pid for pid, path in table.items() if os.path.basename(path) in AGENTS]
 
 
 # --- power settings --------------------------------------------------------
@@ -190,8 +129,10 @@ def apply_settings(wanted):
 # --- apps, simulators, sleep -----------------------------------------------
 
 def running_sync_apps(table):
-    paths = [path for _, _, path in table.values()]
-    return [a for a in SYNC_APPS if any(f"/{a}.app/Contents/MacOS/" in p for p in paths)]
+    return [
+        app for app in SYNC_APPS
+        if any(f"/{app}.app/Contents/MacOS/" in path for path in table.values())
+    ]
 
 
 def agents_use_cloud_files(table):
@@ -288,14 +229,12 @@ def turn_on(args):
     state = load_state()
     if state is None:
         state = {
-            "settings": power_settings(), "slowed": {}, "apps": [], "simulators": [],
+            "settings": power_settings(), "apps": [], "simulators": [],
             "caffeinate": None, "notified": [], "load_before": power_reading()["load"],
         }
     # Saved after each step, so that `off` can undo a run that was cut short.
     save_state(state)
     keep_awake(state)
-    save_state(state)
-    print("Agents:", "kept at full speed" if args.keep_speed else slow_agents(state))
     save_state(state)
     print("Sync apps:", "kept" if args.keep_apps else quit_sync_apps(state))
     save_state(state)
@@ -315,8 +254,6 @@ def turn_off(_args):
     if state is None:
         print("Low-power work is already off.")
         return 0
-    print("Agents:", restore_agents(state))
-    state["slowed"] = {}
     failed = [a for a in state["apps"] if run(["open", "-g", "-a", a])[0] != 0]
     print("Sync apps:", f"could not reopen {', '.join(failed)}" if failed
           else f"reopened {', '.join(state['apps'])}" if state["apps"] else "none to reopen")
@@ -371,8 +308,7 @@ def remember_notified(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    on = commands.add_parser("on", help="save power; run again to include new sessions")
-    on.add_argument("--keep-speed", action="store_true", help="do not slow agents down")
+    on = commands.add_parser("on", help="save power")
     on.add_argument("--keep-apps", action="store_true", help="do not close sync apps")
     on.add_argument("--keep-simulators", action="store_true", help="leave iOS simulators on")
     on.set_defaults(action=turn_on)
