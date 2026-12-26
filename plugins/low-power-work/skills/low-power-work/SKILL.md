@@ -27,7 +27,7 @@ With no argument, run `status` and ask which way to switch. `Low-power work: ON/
 3. Tell the user what will change and that macOS may show a password dialog. Then run `on` with a 180-second timeout. The user types the password into that dialog, never into the chat.
 4. Send each working session this message. Skip this step if you have no tool for messaging sessions, and tell the user if a message fails.
 
-   > The Mac is on limited power, at the user's request. Finish the check you are running now. After that keep working, but run heavy checks (browsers, simulators, full test suites, builds) once at the end of a stage, one at a time, and close what they start. Do not skip checks. I will tell you when power is back.
+   > The Mac is on limited power, at the user's request. Work as usual, with one change: run heavy checks (browsers, simulators, full test suites, builds) one at a time, and close what they start. I will tell you when power is back.
 
    Then run `python3 scripts/low_power.py notified <id>...` with the same ids you used to send the messages, so that `off` can list them.
 5. Run `status` again and report the watts before and after. One reading is a snapshot that moves with the load, so do not call the difference an exact saving.

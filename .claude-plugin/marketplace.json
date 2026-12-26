@@ -11,7 +11,7 @@
     {
       "name": "low-power-work",
       "description": "Cut your Mac's power draw while Claude Code or Codex sessions keep working, and put everything back with one command.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./plugins/low-power-work",
       "category": "productivity"
     }

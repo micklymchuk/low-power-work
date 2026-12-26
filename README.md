@@ -17,7 +17,7 @@ macOS only. The slowdown of agents to efficiency cores needs Apple silicon.
 | Shuts down booted iOS simulators | Start them yourself when needed |
 | Prevents idle sleep, so agents continue with the display off | Normal sleep returns |
 
-The skill also asks sessions that are working to run heavy checks less often, where the agent has tools for messaging other sessions.
+The skill also asks sessions that are working to run heavy checks one at a time, where the agent has tools for messaging other sessions.
 
 Agents get slower. Keep the lid open: closing it puts the Mac to sleep and stops them.
 
