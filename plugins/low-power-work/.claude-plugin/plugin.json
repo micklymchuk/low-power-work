@@ -1,0 +1,16 @@
+{
+  "name": "low-power-work",
+  "version": "0.1.0",
+  "description": "Cut your Mac's power draw while Claude Code or Codex sessions keep working, and put everything back with one command.",
+  "license": "MIT",
+  "author": {
+    "name": "Mykhailo Klymchuk"
+  },
+  "repository": "https://github.com/micklymchuk/low-power-work",
+  "keywords": [
+    "macos",
+    "battery",
+    "energy",
+    "power-saving"
+  ]
+}

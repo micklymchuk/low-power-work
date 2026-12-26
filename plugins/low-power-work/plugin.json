@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "low-power-work",
+  "version": "0.1.0",
+  "description": "Cut your Mac's power draw while Claude Code or Codex sessions keep working, and put everything back with one command.",
+  "license": "MIT",
+  "keywords": [
+    "macos",
+    "battery",
+    "energy",
+    "power-saving"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Low-Power Work",
+        "shortDescription": "Save power while agents work",
+        "longDescription": "For blackouts, power stations and low batteries. Turns on Low Power Mode, slows agent processes down, closes sync apps and iOS simulators, and lets the display turn off, while the agents keep working. One command undoes it. Runs locally with Python and sends nothing anywhere. macOS only.",
+        "category": "Productivity",
+        "capabilities": [
+          "One switch on and off",
+          "Restores the original settings",
+          "Shows current power use"
+        ],
+        "defaultPrompt": [
+          "Turn low-power work on.",
+          "Power is back, turn low-power work off."
+        ],
+        "brandColor": "#2F6B3A"
+      },
+      "requires_local_executor": true
+    }
+  },
+  "repository": "https://github.com/micklymchuk/low-power-work"
+}

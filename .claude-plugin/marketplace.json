@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "low-power-work",
+  "metadata": {
+    "description": "Cut your Mac's power draw while Claude Code or Codex sessions keep working, and put everything back with one command."
+  },
+  "owner": {
+    "name": "Mykhailo Klymchuk"
+  },
+  "plugins": [
+    {
+      "name": "low-power-work",
+      "description": "Cut your Mac's power draw while Claude Code or Codex sessions keep working, and put everything back with one command.",
+      "version": "0.1.0",
+      "source": "./plugins/low-power-work",
+      "category": "productivity"
+    }
+  ]
+}
